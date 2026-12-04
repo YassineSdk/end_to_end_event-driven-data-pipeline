@@ -1,4 +1,3 @@
-from b2sdk.v3 import B2Api,InMemoryAccountInfo
 from dotenv import load_dotenv, find_dotenv
 import os 
 import snowflake.connector 
@@ -7,40 +6,6 @@ from pathlib import Path
 load_dotenv(find_dotenv())
 
 
-
-def get_b2_client():
-    """
-    Connection to the B2 instance
-    """
-    KEYID = os.getenv("keyID")
-    KEY = os.getenv("applicationKey")
-
-    info=InMemoryAccountInfo()
-    b2_api = B2Api(info)
-    b2_api.authorize_account(KEYID, KEY,"production")
-
-    return b2_api
-
-
-def get_bucket():
-    "Get the bucket object"
-    b2_api = get_b2_client()
-    bucket_name = os.getenv("B2_BUCKET_NAME")
-    print(bucket_name)
-
-    return b2_api.get_bucket_by_name(bucket_name)
-
-
-def list_files():
-    "Lists the bucket files and medadata"
-    files:list = []
-    bucket = get_bucket()
-
-    for file_version , folder_name in bucket.ls():
-        print(file_version.file_name)
-        files.append(file_version.file_name)
-    return files
- 
 
 
 def get_connect():
@@ -85,7 +50,40 @@ def upload_to_stage(filepath:str,stage:str="SALES_INTERNAL_STAGE"):
             result = cur.fetchall()
         print("Upload:",result)
 
+
+
+def Copy_to_Raw(filename:str,
+                table_name:str,
+                stage:str = "SALES_INTERNAL_STAGE"
+                ):
+    """
+    Copies File Data from the Snowflake stage to the 
+    Specified Raw Table 
+
+    args:
+        filename:str    - the file storing the data 
+        tables_name:str - the table name where the data will be stored  
+        stage:str       - the stage where the data file lives 
+    """
+    Copy_query=f"""
+        COPY INTO SALES_ANALYTICS.RAW.{table_name}
+        FROM @SALES_ANALYTICS.RAW.{stage}
+        FILES = ('{filename}.csv.gz')
+        FILE_FORMAT = (
+            FORMAT_NAME = 'SALES_ANALYTICS.RAW.CSV_FILE_FORMAT'
+        )
+        ON_ERROR = 'ABORT_STATEMENT'
+        """
+    with get_connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(Copy_query)
+            result = cur.fetchall()
+        print("Copy results:",result)
+
+
     
+       
+Copy_to_Raw("dim_campaigns","DIM_CAMPAIGNS")
 
 #upload_to_stage(filepath="/home/yassine-workspace/Downloads/Data/dim_campaigns.csv")
 

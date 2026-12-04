@@ -1,6 +1,7 @@
-.PHONY: dev sync test lint
+.PHONY: dg_dev activate
 
 
 
-make dg dev:
+dg_dev:
 	uv run dagster dev -m orchestration.defs
+

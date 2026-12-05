@@ -29,12 +29,14 @@ def get_connect():
 def upload_to_stage(filepath:str,stage:str="SALES_INTERNAL_STAGE"):
     """
     connect to Snowflake cloud and uploads the data file 
+
     args:
         filepath : str
-        stage: str
+        stage: str    
     output:
         name of the file , status of the operation
     """
+
     path = Path(filepath).resolve()
     if not path.is_file():
         raise FileNotFoundError(f"File not found: {path}")
@@ -83,7 +85,7 @@ def Copy_to_Raw(filename:str,
 
     
        
-Copy_to_Raw("dim_campaigns","DIM_CAMPAIGNS")
+# Copy_to_Raw("dim_campaigns","DIM_CAMPAIGNS")
 
-#upload_to_stage(filepath="/home/yassine-workspace/Downloads/Data/dim_campaigns.csv")
+# upload_to_stage(filepath="/home/yassine-workspace/Downloads/Data/dim_campaigns.csv")
 

@@ -1,91 +1,175 @@
 from dotenv import load_dotenv, find_dotenv
 import os 
-import snowflake.connector 
+import snowflake.connector
+from loguru import logger 
 from pathlib import Path
+from models import FileManifest
 
 load_dotenv(find_dotenv())
 
 
+class SN_Operations:
+    def __init__(self) -> None:
+        pass
 
+    def get_connect(self):
+        """
+        this function is for the connection with snowflake 
+        output :
+            conn object 
+        """
+        return snowflake.connector.connect(
+            account="IEVNJSZ-RN17067",
+            user="SADIKIYASSINE011@GMAIL.COM",
+            password=os.getenv("SNOWFLAKE_PASSWORD"),
+            warehouse="SALES_ANALYTICS_WH",
+            database="SALES_ANALYTICS",
+            schema="RAW",
+            role="SAP_OWNER",
+            enable_server_session_keep_alive_auto_detection=True,
+            )
 
-def get_connect():
-    """
-    this function is for the connection with snowflake 
-    output :
-        conn object 
-    """
-    return snowflake.connector.connect(
-        account="IEVNJSZ-RN17067",
-        user="SADIKIYASSINE011@GMAIL.COM",
-        password=os.getenv("SNOWFLAKE_PASSWORD"),
-        warehouse="SALES_ANALYTICS_WH",
-        database="SALES_ANALYTICS",
-        schema="RAW",
-        role="SAP_OWNER",
-        enable_server_session_keep_alive_auto_detection=True,
-        )
+    def Execute_SQL(self,SQL_query:str,query_type:str,params=None):
+        """
+        Executes SQL in Snowflake
 
+        args:
+            SQL_Query : str = the SQL query you want to execute 
+            query_type: the Type or the or the objective of the Query lIKE A Copy , Ingection , Analytics , Fetching Data
+        """
 
-def upload_to_stage(filepath:str,stage:str="SALES_INTERNAL_STAGE"):
-    """
-    connect to Snowflake cloud and uploads the data file 
+        with self.get_connect() as conn:
+            with conn.cursor() as curr:
+                curr.execute(SQL_query,params=params)
+                results = curr.fetchall()
+        logger.info(f"Execution Results of {query_type} :",results)
 
-    args:
-        filepath : str
-        stage: str    
-    output:
-        name of the file , status of the operation
-    """
+        return results 
+    
+    
 
-    path = Path(filepath).resolve()
-    if not path.is_file():
-        raise FileNotFoundError(f"File not found: {path}")
-    with get_connect() as conn:
-        with conn.cursor() as cur:
-            put_query = f"""
+    def upload_to_stage(self,filepath:str,stage:str="SALES_INTERNAL_STAGE")->None:
+        """
+        connect to Snowflake cloud and uploads the data file 
+
+        args:
+            filepath : str
+            stage: str    
+        output:
+            name of the file , status of the operation
+        """
+
+        path = Path(filepath).resolve()
+        if not path.is_file():
+            raise FileNotFoundError(f"File not found: {path}")
+        put_query = f"""
                 PUT 'file://{path.as_posix()}'
                 @SALES_ANALYTICS.RAW.{stage}
                 AUTO_COMPRESS = TRUE
                 OVERWRITE = TRUE
-            """
-            cur.execute(put_query)
-            result = cur.fetchall()
-        print("Upload:",result)
+                """
+        self.Execute_SQL(put_query,"Put Operation")
 
 
 
-def Copy_to_Raw(filename:str,
-                table_name:str,
-                stage:str = "SALES_INTERNAL_STAGE"
-                ):
-    """
-    Copies File Data from the Snowflake stage to the 
-    Specified Raw Table 
-
-    args:
-        filename:str    - the file storing the data 
-        tables_name:str - the table name where the data will be stored  
-        stage:str       - the stage where the data file lives 
-    """
-    Copy_query=f"""
-        COPY INTO SALES_ANALYTICS.RAW.{table_name}
-        FROM @SALES_ANALYTICS.RAW.{stage}
-        FILES = ('{filename}.csv.gz')
-        FILE_FORMAT = (
-            FORMAT_NAME = 'SALES_ANALYTICS.RAW.CSV_FILE_FORMAT'
-        )
-        ON_ERROR = 'ABORT_STATEMENT'
+    def Copy_to_Raw(self,filename:str,
+                    table_name:str,
+                    stage:str = "SALES_INTERNAL_STAGE"
+                    )->None:
         """
-    with get_connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(Copy_query)
-            result = cur.fetchall()
-        print("Copy results:",result)
+        Copies File Data from the Snowflake stage to the 
+        Specified Raw Table 
 
+        args:
+            filename:str    - the file storing the data 
+            tables_name:str - the table name where the data will be stored  
+            stage:str       - the stage where the data file lives 
+        """
+        Copy_query=f"""
+            COPY INTO SALES_ANALYTICS.RAW.{table_name}
+            FROM @SALES_ANALYTICS.RAW.{stage}
+            FILES = ('{filename}.csv.gz')
+            FILE_FORMAT = (
+                FORMAT_NAME = 'SALES_ANALYTICS.RAW.CSV_FILE_FORMAT'
+            )
+            ON_ERROR = 'ABORT_STATEMENT'
+            """
+        self.Execute_SQL(Copy_query,"Copy Operation")
+
+
+    def register_file(self,file:FileManifest):
+        """
+        Registers the File MetaData in the FILE_INGESTION_MANIFEST 
+        """
+        Manifest_query = """
+            MERGE INTO SALES_ANALYTICS.CONTROL.FILE_INGESTION_MANIFEST AS target
+            USING (
+                SELECT
+                    %s AS FILE_ID,
+                    %s AS FILE_NAME,
+                    %s AS DIRECTORY,
+                    %s AS UPLOAD_TIMESTAMP
+            ) AS source
+            ON target.FILE_ID = source.FILE_ID
+
+            WHEN NOT MATCHED THEN INSERT (
+                FILE_ID,
+                FILE_NAME,
+                DIRECTORY,
+                UPLOAD_TIMESTAMP,
+                STATUS
+            )
+            VALUES (
+                source.FILE_ID,
+                source.FILE_NAME,
+                source.DIRECTORY,
+                source.UPLOAD_TIMESTAMP,
+                'DISCOVERED'
+            )
+        """
+
+        params = (
+            file.file_id,
+            file.file_name,
+            file.directory,
+            file.upload_timestamp
+        )
+
+        self.Execute_SQL(Manifest_query,"File Registery",params)
+
+    
+
+    def get_registered_file_ids(self) -> set[str]:
+        """
+        Fetchs File_ids in the FILE_INGESTION_MANIFEST
+        """
+        query = """
+            SELECT FILE_ID
+            FROM SALES_ANALYTICS.CONTROL.FILE_INGESTION_MANIFEST
+        """
+
+        try:
+            rows = self.Execute_SQL(query,"Manifest Query")
+            file_ids = {row[0] for row in rows}
+
+            logger.info("Retrieved {} registered file IDs", len(file_ids))
+
+            return file_ids
+
+        except Exception:
+            logger.exception("Failed to retrieve registered file IDs")
+            raise
+        
+
+
+
+
+
+
+        
 
     
        
 # Copy_to_Raw("dim_campaigns","DIM_CAMPAIGNS")
-
 # upload_to_stage(filepath="/home/yassine-workspace/Downloads/Data/dim_campaigns.csv")
 

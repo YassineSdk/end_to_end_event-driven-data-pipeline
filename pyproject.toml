@@ -15,6 +15,7 @@ dependencies = [
     "dbt-core>=1.12.7",
     "dbt-snowflake>=1.12.5",
     "dotenv>=0.9.9",
+    "loguru>=0.8.0",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
     "pyyaml>=6.0.4",
@@ -23,6 +24,9 @@ dependencies = [
 
 [project.scripts]
 end-to-end-event-driven-data-pipeline = "end_to_end_event_driven_data_pipeline:main"
+
+[tool.uv]
+package = false
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]

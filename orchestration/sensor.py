@@ -52,6 +52,8 @@ def new_files_sensor(context: dg.SensorEvaluationContext):
             status="DISCOVERED",
             current_stage="DISCOVERY"
         )
+        SN_ops.register_file(manifest_row)
+        
 
           
     

@@ -71,7 +71,7 @@ class SN_Operations:
         self.Execute_SQL(put_query,"Put Operation")
 
 
-    def Copy_to_Raw(self,filename:str,
+    def Copy_to_Raw(self,stg_filename,
                     table_name:str,
                     stage:str = "SALES_INTERNAL_STAGE"
                     )->None:
@@ -84,10 +84,11 @@ class SN_Operations:
             tables_name:str - the table name where the data will be stored  
             stage:str       - the stage where the data file lives 
         """
+        
         Copy_query=f"""
             COPY INTO SALES_ANALYTICS.RAW.{table_name}
             FROM @SALES_ANALYTICS.RAW.{stage}
-            FILES = ('{filename}.csv.gz')
+            FILES = ('{stg_filename}.gz')
             FILE_FORMAT = (
                 FORMAT_NAME = 'SALES_ANALYTICS.RAW.CSV_FILE_FORMAT'
             )

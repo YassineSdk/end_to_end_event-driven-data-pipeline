@@ -83,18 +83,23 @@ class B2_Operations:
         Download a B2 file by its file ID
         """
         filename = file.file_name.split('.')[0]
+        file.stg_filename = f"{filename}_{file.file_id[:8]}.csv"
+
         temp_dir = Path("temp")
         temp_dir.mkdir(parents=True,exist_ok=True)
-        local_path = temp_dir / f"{filename}_{file.file_id[:8]}.csv"
+
+        local_path = temp_dir / file.stg_filename
+
         b2_api = self.get_b2_client()
 
         try:
             downloaded_file = b2_api.download_file_by_id(file.file_id)
             downloaded_file.save_to(local_path)
+            file.local_path = local_path
 
 
             logger.info("File downloaded successfully:{}",local_path)
-            return local_path
+            return  file
         
         except Exception as e:
             logger.exception("Failed to download B2 file: {}", local_path)

@@ -1,4 +1,3 @@
-from sys import exception
 from datetime import datetime
 import dagster as dg
 from loguru import logger 
@@ -45,24 +44,24 @@ def Register_file(config:FileConfig):
         update_stage(file,stage)
         return file
 
-    except exception as e :
+    except Exception as e :
         handle_failure(file,stage,e)
         raise
 
 
     
 
-@dg.asset(name="Downloading_file",
+@dg.asset(name="Download_file",
         description="Loading the file From B2",
         group_name="Ingestion")
 def Downading_file(Register_Discoverd_File:File):
     stage = "DOWNLOAD"
     try:    
-        local_path = b2_ops.download_file(Register_Discoverd_File)
+        Download_file = b2_ops.download_file(Register_Discoverd_File)
         update_stage(Register_Discoverd_File,stage)
-        return local_path
+        return Download_file
 
-    except exception as e:
+    except Exception as e:
         handle_failure(Register_Discoverd_File,stage,e)
         raise
 
@@ -72,33 +71,32 @@ def Downading_file(Register_Discoverd_File:File):
 @dg.asset(name="Loading_to_stage",
         description="Loading data to snowflake stage",
         group_name="Ingestion")
-def Loading_file_stage(Downloading_file:Path,Register_Discoverd_File:File):
+def Loading_file_stage(Download_file:File):
 
     stage = "STAGE_UPLOAD"
     try:
-        SN_ops.upload_to_stage(filepath=Downloading_file)
-        update_stage(Register_Discoverd_File,stage)
-
-    except exception as e:
-        handle_failure(Register_Discoverd_File,stage,e)
+        SN_ops.upload_to_stage(Download_file.local_path)
+        update_stage(Download_file,stage)
+        return Download_file
+    
+    except Exception as e:
+        handle_failure(Download_file,stage,e)
         raise 
         
 
+@dg.asset(name="Copy_to_Raw",
+        description="Copying Data from file to Raw tables",
+        group_name="Ingestion")
+def Copy_To_Raw(Loading_file_stage:File):
+    stage = "COPY_TO_RAW"
 
+    try:
+        SN_ops.Copy_to_Raw(Loading_file_stage.stg_filename,Loading_file_stage.directory)
+        update_stage(Loading_file_stage,stage)
 
-# @dg.asset(name="Copy_to_Raw",
-#         description="Copying Data from file to Raw tables",
-#         group_name="Ingestion")
-# def Copy_To_Raw(file:File):
-#     stage = "COPY_TO_RAW"
-
-#     try:
-#         SN_ops.Copy_to_Raw(file.file_name,file.directory)
-#         update_stage(file,stage)
-
-#     except exception as e:
-#         update_stage(file,stage)
-#         raise
+    except Exception as e:
+        handle_failure(Loading_file_stage,stage,e)
+        raise
 
 
 

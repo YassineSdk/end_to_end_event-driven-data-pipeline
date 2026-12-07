@@ -2,10 +2,13 @@ from pydantic import BaseModel
 from typing import Literal 
 from datetime import datetime
 import dagster as dg
+from pathlib import Path
 
 class File(BaseModel):
     file_id :str
     file_name:str
+    stg_filename:str | None = None
+    local_path:Path | None = None
     directory:Literal[
         'Sales',
         'Campaigns',

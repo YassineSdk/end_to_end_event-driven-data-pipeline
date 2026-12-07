@@ -7,6 +7,7 @@ from models import File
 from datetime import datetime, timezone
 from loguru import logger
 from pathlib import Path
+from uuid import uuid4
 
 
 load_dotenv(find_dotenv())
@@ -50,14 +51,14 @@ class B2_Operations:
         bucket = self.get_bucket()
 
         for file_version , folder_name in bucket.ls(recursive=True):
+                
+    
             
             # skipping the file entries and None csv files
             if file_version is None : 
                 continue
             if not file_version.file_name.lower().endswith(".csv"):
                 continue
-
-            logger.info(file_version.file_name)
 
             # building one object per file 
 
@@ -78,12 +79,12 @@ class B2_Operations:
         return current_files
 
     
-    def download_file(self,file:File)->Path:
+    def download_file(self,file:File)->File:
         """
         Download a B2 file by its file ID
         """
         filename = file.file_name.split('.')[0]
-        file.stg_filename = f"{filename}_{file.file_id[:8]}.csv"
+        file.stg_filename = f"{filename}_{uuid4().hex}.csv"
 
         temp_dir = Path("temp")
         temp_dir.mkdir(parents=True,exist_ok=True)
@@ -104,6 +105,8 @@ class B2_Operations:
         except Exception as e:
             logger.exception("Failed to download B2 file: {}", local_path)
             raise
+
+
 
 
 

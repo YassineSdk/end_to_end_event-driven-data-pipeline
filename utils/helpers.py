@@ -7,7 +7,7 @@ from utils.SN_ops import SN_Operations
 
 SN_ops = SN_Operations()
 
-def handle_failure(file:File, stage: str, error: Exception):
+def handle_failure(file:File, stage: str, error:Exception):
 
     logger.exception(
         f"File {file.file_id} failed at stage {stage}: {error}"
@@ -16,7 +16,8 @@ def handle_failure(file:File, stage: str, error: Exception):
     SN_ops.update_file_status(
         status="FAILED",
         current_stage=stage,
-        file_id=file.file_id
+        file_id=file.file_id,
+        error_message=str(error)
     )
 
 

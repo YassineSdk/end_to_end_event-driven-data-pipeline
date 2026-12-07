@@ -5,6 +5,7 @@ from utils.B2_ops import B2_Operations
 from utils.SN_ops import SN_Operations
 from loguru import logger 
 from models import FileManifest
+from uuid import uuid4
 
 
 b2_ops = B2_Operations()
@@ -46,7 +47,7 @@ def new_files_sensor(context: dg.SensorEvaluationContext):
         
         logger.info(f"requesting a run for file {file.file_name}.....")
         yield dg.RunRequest(
-            run_key=file.file_id,
+            run_key=str(uuid4().hex),
             run_config={
                 "ops": {
                     "Register_Discoverd_File": {

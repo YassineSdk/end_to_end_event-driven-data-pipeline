@@ -17,7 +17,8 @@ SN_ops = SN_Operations()
 @dg.asset(name="Register_Discoverd_File",
         description="Registering the file metadata to the Manifest",
         group_name="Ingestion")
-def Register_file(config:FileConfig):
+def Register_file(context: dg.AssetExecutionContext,
+                  config:FileConfig,)->File:
 
     file = File(
         file_id=config.file_id,
@@ -35,7 +36,9 @@ def Register_file(config:FileConfig):
         directory=file.directory,
         upload_timestamp=file.Upload_date,
         status="DISCOVERED",
-        current_stage="DISCOVERY"
+        current_stage="DISCOVERY",
+        discovered_at=file.Discovered_date,
+        dagster_run_id=context.run_id,
     )
 
     try:
@@ -47,9 +50,7 @@ def Register_file(config:FileConfig):
     except Exception as e :
         handle_failure(file,stage,e)
         raise
-
-
-    
+   
 
 @dg.asset(name="Download_file",
         description="Loading the file From B2",
@@ -66,8 +67,6 @@ def Downading_file(Register_Discoverd_File:File):
         raise
 
 
-
-
 @dg.asset(name="Loading_to_stage",
         description="Loading data to snowflake stage",
         group_name="Ingestion")
@@ -75,6 +74,12 @@ def Loading_file_stage(Download_file:File):
 
     stage = "STAGE_UPLOAD"
     try:
+        logger.info(
+        "Uploading file_id={}, local_path={}, stg_filename={}",
+        Download_file.file_id,
+        Download_file.local_path,
+        Download_file.stg_filename
+    )
         SN_ops.upload_to_stage(Download_file.local_path)
         update_stage(Download_file,stage)
         return Download_file
@@ -99,6 +104,9 @@ def Copy_To_Raw(Loading_to_stage:File):
         raise
 
 
+@dg.asset(name="Finalize_Ingestion")
+def Finalize_Ingestion():
+    ...
 
 
 

@@ -89,15 +89,19 @@ class SN_Operations:
         key = table_name.lower()
 
         
-        Copy_query=f"""
+        Copy_query = f"""
             COPY INTO SALES_ANALYTICS.RAW.{prefix[key]}
             FROM @SALES_ANALYTICS.RAW.{stage}
             FILES = ('{stg_filename}.gz')
             FILE_FORMAT = (
                 FORMAT_NAME = 'SALES_ANALYTICS.RAW.CSV_FILE_FORMAT'
             )
+            MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE
+            INCLUDE_METADATA = (
+                SOURCE_FILE = METADATA$FILENAME
+            )
             ON_ERROR = 'ABORT_STATEMENT'
-            """
+        """
         self.Execute_SQL(Copy_query,"Copy Operation")
 
 
@@ -111,41 +115,49 @@ class SN_Operations:
                 SELECT
                     %s AS FILE_ID,
                     %s AS FILE_NAME,
-                    %s AS DIRECTORY,
-                    %s AS UPLOAD_TIMESTAMP,
+                    %s AS UPLOADED_AT,
                     %s AS STATUS,
-                    %s AS CURRENT_STAGE
+                    %s AS CURRENT_STAGE,
+                    %s AS DAGSTER_RUN_ID,
+                    %s AS DISCOVERED_AT
             ) AS source
             ON target.FILE_ID = source.FILE_ID
 
             WHEN NOT MATCHED THEN INSERT (
                 FILE_ID,
                 FILE_NAME,
-                DIRECTORY,
-                UPLOAD_TIMESTAMP,
+                UPLOADED_AT,
                 STATUS,
-                CURRENT_STAGE
+                CURRENT_STAGE,
+                DAGSTER_RUN_ID,
+                DISCOVERED_AT
             )
             VALUES (
                 source.FILE_ID,
                 source.FILE_NAME,
-                source.DIRECTORY,
-                source.UPLOAD_TIMESTAMP,
+                source.UPLOADED_AT,
                 source.STATUS,
-                source.CURRENT_STAGE
+                source.CURRENT_STAGE,
+                DAGSTER_RUN_ID,
+                DISCOVERED_AT
             )
         """
 
         params = (
             file.file_id,
             file.file_name,
-            file.directory,
             file.upload_timestamp,
             file.status,
-            file.current_stage
+            file.current_stage,
+            file.dagster_run_id,
+            file.discovered_at
         )
 
-        results = self.Execute_SQL(Manifest_query,"File Registery",params)
+        results = self.Execute_SQL(
+            Manifest_query,
+            "File Registery",
+            params
+        )
         return results
 
     
@@ -171,7 +183,10 @@ class SN_Operations:
             raise
 
 
-    def update_file_status(self,status: str,current_stage: str,file_id: str):
+    def update_file_status(self,status: str,
+                           current_stage: str,
+                           file_id: str,
+                           error_message: str | None = None):
         """
         Updates the File status in the manifest
         """
@@ -179,19 +194,20 @@ class SN_Operations:
             UPDATE SALES_ANALYTICS.CONTROL.FILE_INGESTION_MANIFEST
             SET 
                 STATUS = %s,
-                CURRENT_STAGE = %s
+                CURRENT_STAGE = %s,
+                ERROR_MESSAGE = %s
             WHERE FILE_ID = %s
         """
 
         params = (status,
                   current_stage,
-                  file_id )
+                  error_message,
+                  file_id)
         results = self.Execute_SQL(Update_query,"Update status",params)
 
         return results
 
 
-        
 
 
 

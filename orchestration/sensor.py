@@ -1,5 +1,6 @@
+from click import File
 import dagster as dg
-from orchestration.jobs import ingestion_job
+from orchestration.jobs import Ingestion_Job
 from utils.B2_ops import B2_Operations
 from utils.SN_ops import SN_Operations
 from loguru import logger 
@@ -10,7 +11,7 @@ b2_ops = B2_Operations()
 SN_ops = SN_Operations()
 
 @dg.sensor(
-    job=ingestion_job,
+    job=Ingestion_Job,
     name="New_files_discovery",
     minimum_interval_seconds=120,
     default_status=dg.DefaultSensorStatus.RUNNING
@@ -38,21 +39,28 @@ def new_files_sensor(context: dg.SensorEvaluationContext):
 
 
     # new files found
-    logger.info(f"New files found {New_files}")
-    context.log.info(f"New files found {New_files}")
-
+    logger.info(f"New files found {[file.file_name for file in New_files]}")
+    context.log.info(f"New files found {[file.file_name for file in New_files]}")
 
     for file in New_files:
-
-        manifest_row = FileManifest(
-            file_id=file.file_id,
-            file_name=file.file_name,
-            directory=file.directory,
-            upload_timestamp=file.upload_date,
-            status="DISCOVERED",
-            current_stage="DISCOVERY"
+        
+        logger.info(f"requesting a run for file {file.file_name}.....")
+        yield dg.RunRequest(
+            run_key=file.file_id,
+            run_config={
+                "ops": {
+                    "Register_Discoverd_File": {
+                        "config":  {
+                            "file_id": file.file_id,
+                            "file_name": file.file_name,
+                            "directory": file.directory,
+                            "Discovered_date":file.Discovered_date,
+                            "Upload_date": file.Upload_date,
+                        }
+                    }
+                }
+            }
         )
-        SN_ops.register_file(manifest_row)
         
 
           

@@ -1,10 +1,10 @@
 import dagster as dg
-from orchestration.assets import file_discovery 
+from orchestration.assets import * 
 
 
 
 
-ingestion_job = dg.define_asset_job(
-    name="ingestion_job",
-    selection=[file_discovery]
+Ingestion_Job = dg.define_asset_job(
+    name="Ingestion_Job",
+    selection=dg.AssetSelection.groups("Ingestion")
 )

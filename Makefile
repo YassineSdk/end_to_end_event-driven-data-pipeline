@@ -3,5 +3,5 @@
 
 
 dg_dev:
-	uv run dagster dev -m orchestration.defs
+	uv run dagster dev -m orchestration.defs --log-level info --code-server-log-level info
 

@@ -1,9 +1,12 @@
 from b2sdk.v3 import B2Api,InMemoryAccountInfo
 from dotenv import load_dotenv, find_dotenv
-import os 
+import os
+
+from requests import patch 
 from models import File
 from datetime import datetime, timezone
 from loguru import logger
+from pathlib import Path
 
 
 load_dotenv(find_dotenv())
@@ -26,6 +29,7 @@ class B2_Operations:
         b2_api.authorize_account(KEYID, KEY,"production")
 
         return b2_api
+
 
     def get_bucket(self):
         """
@@ -59,8 +63,8 @@ class B2_Operations:
 
             New_file = File(
             file_id=file_version.id_,
-            file_name=file_version.file_name,
-            directory=file_version.file_name.split("/")[0],
+            file_name=(file_version.file_name).split("/")[1],
+            directory=(file_version.file_name).split("/")[0],
             Upload_date=datetime.fromtimestamp(file_version.upload_timestamp / 1000,tz=timezone.utc).isoformat(),
             Discovered_date=datetime.now(timezone.utc).isoformat()
             )
@@ -69,34 +73,35 @@ class B2_Operations:
 
         if len(current_files)==0 :
             logger.warning("No files were found in the B2 bucket")
-        logger.info("Current  files:{}",current_files)
+        logger.info(f"Found {len(current_files)} files")
 
         return current_files
 
     
-    def download_file(self,file_id:str,local_path:str):
+    def download_file(self,file:File)->Path:
         """
         Download a B2 file by its file ID
         """
+        filename = file.file_name.split('.')[0]
+        temp_dir = Path("temp")
+        temp_dir.mkdir(parents=True,exist_ok=True)
+        local_path = temp_dir / f"{filename}_{file.file_id[:8]}.csv"
         b2_api = self.get_b2_client()
 
         try:
-            downloaded_file = b2_api.download_file_by_id(file_id)
+            downloaded_file = b2_api.download_file_by_id(file.file_id)
             downloaded_file.save_to(local_path)
-            logger.info("File downloaded successfully:{}",local_path)
 
+
+            logger.info("File downloaded successfully:{}",local_path)
             return local_path
+        
         except Exception as e:
-            logger.exception("Failed to download B2 file: {}", file_id)
+            logger.exception("Failed to download B2 file: {}", local_path)
             raise
 
 
 
 
-# B2_ops = B2_Operations()
-# B2_ops.list_files()
-# B2_ops.download_file(file_id="4_z3d7e5ad3d1b41980ae2c001d_f1181fa13eaed65d7_d20261205_m194928_c003_v0312050_t0001_u01796500168141",
-#                      local_path="temp/Sales_M5.csv"
-#                      )
 
 

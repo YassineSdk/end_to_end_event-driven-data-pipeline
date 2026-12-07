@@ -1,9 +1,10 @@
 from dotenv import load_dotenv, find_dotenv
 import os 
+from pytest import param
 import snowflake.connector
 from loguru import logger 
 from pathlib import Path
-from models import FileManifest
+from models import FileManifest,File
 
 load_dotenv(find_dotenv())
 
@@ -29,6 +30,7 @@ class SN_Operations:
             enable_server_session_keep_alive_auto_detection=True,
             )
 
+
     def Execute_SQL(self,SQL_query:str,query_type:str,params=None):
         """
         Executes SQL in Snowflake
@@ -42,13 +44,12 @@ class SN_Operations:
             with conn.cursor() as curr:
                 curr.execute(SQL_query,params=params)
                 results = curr.fetchall()
-        logger.info(f"Execution Results of {query_type} :",results)
+        logger.info("Execution Results of {}: {}", query_type, results)        
 
         return results 
     
     
-
-    def upload_to_stage(self,filepath:str,stage:str="SALES_INTERNAL_STAGE")->None:
+    def upload_to_stage(self,filepath:Path,stage:str="SALES_INTERNAL_STAGE")->None:
         """
         connect to Snowflake cloud and uploads the data file 
 
@@ -58,18 +59,16 @@ class SN_Operations:
         output:
             name of the file , status of the operation
         """
-
-        path = Path(filepath).resolve()
-        if not path.is_file():
-            raise FileNotFoundError(f"File not found: {path}")
+        filepath = filepath.resolve()
+        if not filepath.is_file():
+            raise FileNotFoundError(f"File not found: {filepath}")
         put_query = f"""
-                PUT 'file://{path.as_posix()}'
+                PUT 'file://{filepath}'
                 @SALES_ANALYTICS.RAW.{stage}
                 AUTO_COMPRESS = TRUE
                 OVERWRITE = TRUE
                 """
         self.Execute_SQL(put_query,"Put Operation")
-
 
 
     def Copy_to_Raw(self,filename:str,
@@ -108,7 +107,9 @@ class SN_Operations:
                     %s AS FILE_ID,
                     %s AS FILE_NAME,
                     %s AS DIRECTORY,
-                    %s AS UPLOAD_TIMESTAMP
+                    %s AS UPLOAD_TIMESTAMP,
+                    %s AS STATUS,
+                    %s AS CURRENT_STAGE
             ) AS source
             ON target.FILE_ID = source.FILE_ID
 
@@ -117,14 +118,16 @@ class SN_Operations:
                 FILE_NAME,
                 DIRECTORY,
                 UPLOAD_TIMESTAMP,
-                STATUS
+                STATUS,
+                CURRENT_STAGE
             )
             VALUES (
                 source.FILE_ID,
                 source.FILE_NAME,
                 source.DIRECTORY,
                 source.UPLOAD_TIMESTAMP,
-                'DISCOVERED'
+                source.STATUS,
+                source.CURRENT_STAGE
             )
         """
 
@@ -132,13 +135,15 @@ class SN_Operations:
             file.file_id,
             file.file_name,
             file.directory,
-            file.upload_timestamp
+            file.upload_timestamp,
+            file.status,
+            file.current_stage
         )
 
-        self.Execute_SQL(Manifest_query,"File Registery",params)
+        results = self.Execute_SQL(Manifest_query,"File Registery",params)
+        return results
 
     
-
     def get_registered_file_ids(self) -> set[str]:
         """
         Fetchs File_ids in the FILE_INGESTION_MANIFEST
@@ -159,6 +164,28 @@ class SN_Operations:
         except Exception:
             logger.exception("Failed to retrieve registered file IDs")
             raise
+
+
+    def update_file_status(self,status: str,current_stage: str,file_id: str):
+        """
+        Updates the File status in the manifest
+        """
+        Update_query = """
+            UPDATE SALES_ANALYTICS.CONTROL.FILE_INGESTION_MANIFEST
+            SET 
+                STATUS = %s,
+                CURRENT_STAGE = %s
+            WHERE FILE_ID = %s
+        """
+
+        params = (status,
+                  current_stage,
+                  file_id )
+        results = self.Execute_SQL(Update_query,"Update status",params)
+
+        return results
+
+
         
 
 

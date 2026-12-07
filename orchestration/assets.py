@@ -87,15 +87,15 @@ def Loading_file_stage(Download_file:File):
 @dg.asset(name="Copy_to_Raw",
         description="Copying Data from file to Raw tables",
         group_name="Ingestion")
-def Copy_To_Raw(Loading_file_stage:File):
+def Copy_To_Raw(Loading_to_stage:File):
     stage = "COPY_TO_RAW"
 
     try:
-        SN_ops.Copy_to_Raw(Loading_file_stage.stg_filename,Loading_file_stage.directory)
-        update_stage(Loading_file_stage,stage)
+        SN_ops.Copy_to_Raw(Loading_to_stage.stg_filename,Loading_to_stage.directory)
+        update_stage(Loading_to_stage,stage)
 
     except Exception as e:
-        handle_failure(Loading_file_stage,stage,e)
+        handle_failure(Loading_to_stage,stage,e)
         raise
 
 

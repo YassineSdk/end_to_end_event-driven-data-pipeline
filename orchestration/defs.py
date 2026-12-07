@@ -12,7 +12,7 @@ defs = dg.Definitions(
         Register_file,
         Downading_file,
         Loading_file_stage,
-        #Copy_To_Raw
+        Copy_To_Raw
     ],
     jobs=[Ingestion_Job],
     sensors=[new_files_sensor]

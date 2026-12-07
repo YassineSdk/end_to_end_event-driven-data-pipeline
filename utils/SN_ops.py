@@ -84,9 +84,13 @@ class SN_Operations:
             tables_name:str - the table name where the data will be stored  
             stage:str       - the stage where the data file lives 
         """
+        prefix = {"sales"   :"SALES_FACT",
+                  "compaign":"DIM_CAMPAIGNS"}
+        key = table_name.lower()
+
         
         Copy_query=f"""
-            COPY INTO SALES_ANALYTICS.RAW.{table_name}
+            COPY INTO SALES_ANALYTICS.RAW.{prefix[key]}
             FROM @SALES_ANALYTICS.RAW.{stage}
             FILES = ('{stg_filename}.gz')
             FILE_FORMAT = (

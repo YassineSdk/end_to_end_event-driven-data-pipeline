@@ -16,7 +16,8 @@ SN_ops = SN_Operations()
 
 @dg.asset(name="Register_Discoverd_File",
         description="Registering the file metadata to the Manifest",
-        group_name="Ingestion")
+        group_name="Ingestion",
+        io_manager_key="mem_io_manager")
 def Register_file(context: dg.AssetExecutionContext,
                   config:FileConfig,)->File:
 
@@ -54,7 +55,8 @@ def Register_file(context: dg.AssetExecutionContext,
 
 @dg.asset(name="Download_file",
         description="Loading the file From B2",
-        group_name="Ingestion")
+        group_name="Ingestion",
+        io_manager_key="mem_io_manager")
 def Downading_file(Register_Discoverd_File:File):
     stage = "DOWNLOAD"
     try:    
@@ -69,7 +71,8 @@ def Downading_file(Register_Discoverd_File:File):
 
 @dg.asset(name="Loading_to_stage",
         description="Loading data to snowflake stage",
-        group_name="Ingestion")
+        group_name="Ingestion",
+        io_manager_key="mem_io_manager")
 def Loading_file_stage(Download_file:File):
 
     stage = "STAGE_UPLOAD"
@@ -91,7 +94,8 @@ def Loading_file_stage(Download_file:File):
 
 @dg.asset(name="Copy_to_Raw",
         description="Copying Data from file to Raw tables",
-        group_name="Ingestion")
+        group_name="Ingestion",
+        io_manager_key="mem_io_manager")
 def Copy_To_Raw(Loading_to_stage:File):
     stage = "COPY_TO_RAW"
 
@@ -104,9 +108,7 @@ def Copy_To_Raw(Loading_to_stage:File):
         raise
 
 
-@dg.asset(name="Finalize_Ingestion")
-def Finalize_Ingestion():
-    ...
+
 
 
 

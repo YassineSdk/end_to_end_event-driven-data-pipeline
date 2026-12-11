@@ -7,6 +7,7 @@ from orchestration.sensor import new_files_sensor
 
 
 
+
 defs = dg.Definitions(
     assets=[
         Register_file,
@@ -15,5 +16,6 @@ defs = dg.Definitions(
         Copy_To_Raw
     ],
     jobs=[Ingestion_Job],
-    sensors=[new_files_sensor]
+    sensors=[new_files_sensor],
+    resources={"mem_io_manager":dg.mem_io_manager}
 )

@@ -24,6 +24,9 @@ def handle_failure(file:File, stage: str, error:Exception):
 
 def update_stage(file:File, stage: str):
 
+    logger.success(
+        f"File {file.file_id} successed at stage {stage}"
+    )
     SN_ops.update_file_status(
         status="PROCESSING",
         current_stage=stage,

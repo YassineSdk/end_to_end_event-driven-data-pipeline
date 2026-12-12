@@ -1,4 +1,4 @@
-.PHONY: dg_dev temp
+.PHONY: dg_dev temp dbt_debug
 
 
 
@@ -7,3 +7,6 @@ dg_dev:
 
 temp:
 	rm -rf temp/*
+
+dbt_debug:
+	dbt debug --project-dir Sales_analytics_dbt/

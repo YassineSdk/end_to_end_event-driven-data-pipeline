@@ -2,11 +2,12 @@ from datetime import datetime
 import dagster as dg
 from loguru import logger 
 from pathlib import Path
+from uuid import uuid4
 
 from utils.B2_ops import B2_Operations
 from utils.SN_ops import SN_Operations
 from models import FileManifest, File ,FileConfig
-from utils.helpers import update_stage, handle_failure
+from utils.helpers import update_stage, handle_failure,ingestion_completed
 
 
 b2_ops = B2_Operations()
@@ -21,19 +22,23 @@ SN_ops = SN_Operations()
 def Register_file(context: dg.AssetExecutionContext,
                   config:FileConfig,)->File:
 
+
+    filename = config.file_name.split('.')[0]
+    stg_filename = f"{filename}_{uuid4().hex}.csv"
     file = File(
         file_id=config.file_id,
         file_name=config.file_name,
         directory=config.directory,
         Upload_date=config.Upload_date,
-        Discovered_date=config.Discovered_date
+        Discovered_date=config.Discovered_date,
+        stg_filename=stg_filename
     )
 
     stage = "DISCOVERY"
 
     row = FileManifest(
         file_id=file.file_id,
-        file_name=file.file_name,
+        file_name=file.stg_filename,
         directory=file.directory,
         upload_timestamp=file.Upload_date,
         status="DISCOVERED",
@@ -43,7 +48,6 @@ def Register_file(context: dg.AssetExecutionContext,
     )
 
     try:
-
         result = SN_ops.register_file(row)
         update_stage(file,stage)
         return file
@@ -98,14 +102,34 @@ def Loading_file_stage(Download_file:File):
         io_manager_key="mem_io_manager")
 def Copy_To_Raw(Loading_to_stage:File):
     stage = "COPY_TO_RAW"
+    file = Loading_to_stage
 
     try:
-        SN_ops.Copy_to_Raw(Loading_to_stage.stg_filename,Loading_to_stage.directory)
+        result = SN_ops.Copy_to_Raw(Loading_to_stage.stg_filename,Loading_to_stage.directory)
         update_stage(Loading_to_stage,stage)
+        return result,file
 
     except Exception as e:
         handle_failure(Loading_to_stage,stage,e)
         raise
+
+
+
+@dg.asset(name="Mark_finished",
+          group_name="Ingestion",
+          io_manager_key="mem_io_manager")
+def Mark_finished(Copy_to_Raw):
+    result, file = Copy_to_Raw 
+    try:
+        ingestion_completed(file,result)
+        logger.info('Finished the ingestion Validation')
+
+    except Exception as e:
+        logger.exception('Error while Validating the completeness of the Pipeline')
+        raise 
+
+
+
 
 
 

@@ -83,13 +83,11 @@ class B2_Operations:
         """
         Download a B2 file by its file ID
         """
-        filename = file.file_name.split('.')[0]
-        file.stg_filename = f"{filename}_{uuid4().hex}.csv"
 
         temp_dir = Path("temp")
         temp_dir.mkdir(parents=True,exist_ok=True)
 
-        local_path = temp_dir / file.stg_filename
+        local_path = temp_dir / str(file.stg_filename)
 
         b2_api = self.get_b2_client()
 

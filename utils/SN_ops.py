@@ -49,7 +49,7 @@ class SN_Operations:
         return results 
     
     
-    def upload_to_stage(self,filepath:Path,stage:str="SALES_INTERNAL_STAGE")->None:
+    def upload_to_stage(self,filepath:Path,stage:str="SALES_INTERNAL_STAGE"):
         """
         connect to Snowflake cloud and uploads the data file 
 
@@ -74,7 +74,7 @@ class SN_Operations:
     def Copy_to_Raw(self,stg_filename,
                     table_name:str,
                     stage:str = "SALES_INTERNAL_STAGE"
-                    )->None:
+                    )->list[tuple]:
         """
         Copies File Data from the Snowflake stage to the 
         Specified Raw Table 
@@ -102,7 +102,8 @@ class SN_Operations:
             )
             ON_ERROR = 'ABORT_STATEMENT'
         """
-        self.Execute_SQL(Copy_query,"Copy Operation")
+        result = self.Execute_SQL(Copy_query,"Copy Operation")
+        return result
 
 
     def register_file(self,file:FileManifest):
@@ -186,7 +187,8 @@ class SN_Operations:
     def update_file_status(self,status: str,
                            current_stage: str,
                            file_id: str,
-                           error_message: str | None = None):
+                           error_message: str | None = None
+                           ):
         """
         Updates the File status in the manifest
         """

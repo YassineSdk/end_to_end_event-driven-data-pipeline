@@ -24,7 +24,7 @@ class File(BaseModel):
 
 class FileManifest(BaseModel):
     file_id: str
-    file_name: str
+    file_name: str |None = None
     directory: str
     upload_timestamp: str
     status: Literal[
